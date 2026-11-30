@@ -1,0 +1,659 @@
+--- 
+title: "Simulated Annealing: Trading Strategy Calibration"
+author: "Connor Kruger"
+date: today
+jupyter: WMMSBA
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    theme: cosmo
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+## How to use this file
+
+For this assignment you will:
+
+1.  Put your name(s) in the `author:` field above. You may work with one other person; turn in one assignment on **Gradescope**. Once one person submits, they can add their teammate to the submission.
+
+2.  Run the chunks **in order, top to bottom**. The ARIMA forecasts are precomputed **once** near the top, then reused by every configuration you test.
+
+3.  Run **Q1** (baseline), then do **Q2** (change **at least 4** SA hyperparameters to improve the model and justify each one), then answer **Q3**. Fill in the answer blocks as you go.
+
+4.  Render to HTML to confirm everything runs. In a terminal, first `cd` to the folder that contains this file, then render it by name:
+
+    ``` bash
+    cd path/to/your/folder
+    quarto render HW_SA.qmd
+    ```
+
+    Always include the file name. Running `quarto render` by itself gives the error "The specified directory ('.') is not a Quarto project." If you renamed the file, use your file's name instead of `HW_SA.qmd`.
+
+5.  Submit the `.qmd` on **Gradescope**.
+
+> **Only the chunks marked "students edit" are yours to change.** The engine (data fetch, ARIMA forecasts, strategy, objective, SA operators, SA loop) is provided — read it to understand the logic, but leave it as-is. Your task is to tune the SA hyperparameters and justify your choices, not to rewrite the model.
+
+------------------------------------------------------------------------
+
+## Overview
+
+This model downloads historical data for a single stock (TSLA), computes daily returns, and precomputes rolling **ARIMA(1,1,1)** one-step-ahead forecasts to create a predictive **signal**. It then uses **Simulated Annealing (SA)** to optimize four trading parameters — signal smoothing window, entry threshold, exit threshold, and cooldown period — for a long/short threshold-based strategy that takes positions based on the smoothed ARIMA signal.
+
+The objective function scores each parameter set by **maximizing annualized Sharpe ratio** while **penalizing maximum drawdown and unrealistic trade frequency**, with hard constraints that create a rugged optimization landscape. In short, the model separates **forecasting (ARIMA)** from **decision calibration (Simulated Annealing)** to find robust trading rules that balance return, risk, and trading behavior. To keep things simple, the Sharpe ratio here assumes a risk-free rate of 0.
+
+You may use AI to help you understand the logic and the finance terms.
+
+**Your goal** is to improve the search by tuning the Simulated Annealing hyperparameters — find a **higher best objective** than the baseline — and justify each change. First, get to know the program and figure out the logic — and where the **UFM framework (ITEDO: Initialization, Transition, Evaluation, Determination, Output)** comes into play. The tunable hyperparameters are:
+
+```         
+max_evals
+initial_temp
+cooling_rate
+min_temp
+p_big_jump
+lookback_step
+cooldown_step
+entry_sigma
+exit_sigma
+```
+
+### Trading strategy calibration (precomputed ARIMA + thresholds)
+
+- Precompute ARIMA 1-step-ahead forecasts **once** for the whole returns series.
+- Then SA only tunes four parameters:
+  - `lookback` = smoothing window applied to the precomputed ARIMA forecasts
+  - `entry_th` = entry threshold
+  - `exit_th` = exit threshold
+  - `cooldown` = cooldown days after an exit
+- Objective: maximize `Sharpe - lambda_dd * MaxDrawdown - lambda_trades * TradePenalty`
+- The trade penalty encourages a reasonable trade frequency (5–200 trades total).
+- Constraints are implemented as hard cliffs in the objective (it returns `-inf` if a constraint is violated).
+
+## Setup
+
+```{python}
+import yfinance as yf
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import time
+from statsmodels.tsa.arima.model import ARIMA
+import warnings
+warnings.filterwarnings("ignore")
+```
+
+## Model parameters *(instructor sets — do not change)*
+
+```{python}
+#| label: parameters
+# Penalty parameters for the objective
+lambda_dd     = 0.5
+lambda_trades = 0.02
+min_trades    = 5
+max_trades    = 200
+
+# Stock and historical window (2 years)
+ticker     = "TSLA"
+start_date = "2024-01-01"
+end_date   = "2026-01-01"
+
+# Fixed ARIMA spec for precomputation (NOT tuned by SA)
+ARIMA_ORDER        = (1, 1, 1)
+ARIMA_TRAIN_WINDOW = 60   # rolling training window; keeps runtime reasonable
+
+# Random seed: SA starts from a random solution and takes random steps.
+# Fixing the seed makes your numbers the same every time you render, and gives
+# the baseline and improved runs the same starting point, so differences
+# between them come from your hyperparameters, not from luck.
+SEED = 42
+```
+
+## Engine *(provided — do not change)*
+
+### Data and ARIMA helpers
+
+```{python}
+#| label: engine-data
+# Fetch closing prices for one ticker as a pandas Series
+# (newer yfinance versions return a table with one column per ticker, so we pick ours)
+def fetch_data(ticker, start_date, end_date):
+    data = yf.download(ticker, start=start_date, end=end_date,
+                       auto_adjust=True, progress=False)
+    close = data["Close"]
+    if isinstance(close, pd.DataFrame):
+        close = close[ticker]
+    if close.dropna().empty:
+        raise ValueError(f"No price data downloaded for {ticker}. "
+                         "Check the ticker spelling and try again.")
+    return close
+
+# ARIMA helper: forecast of the next day's return
+def arima_next_return(series, order=(1, 1, 1), horizon=1):
+    series = np.asarray(series)
+    model = ARIMA(series, order=order)
+    model_fit = model.fit()
+    fc = model_fit.forecast(steps=horizon)
+    return float(np.mean(fc))
+```
+
+### Strategy, performance, and objective — (E)valuation
+
+```{python}
+#| label: engine-objective
+# -----------------------------
+# Strategy simulation using PRECOMPUTED ARIMA forecasts
+# -----------------------------
+def simulate_strategy(params, returns_array, forecast_array):
+    """
+    Params = [lookback, entry_th, exit_th, cooldown_days]
+
+    lookback SMOOTHS the precomputed ARIMA forecast signal:
+        signal_t = mean(forecast[t-lookback+1 : t+1])
+
+    Trading rules (threshold on signal_t):
+    - enter long  if signal_t >  entry_th   (+1 position)
+    - enter short if signal_t < -entry_th   (-1 position)
+    - exit        if abs(signal_t) < exit_th ( 0 position)
+      * long  -> profit if price rises, lose if it falls
+      * short -> profit if price falls, lose if it rises
+    - cooldown after exit
+
+    Output: strategy daily returns array + trade count
+    """
+    lookback, entry_th, exit_th, cooldown_days = params
+    rets = np.asarray(returns_array, dtype=float)
+    fc = np.asarray(forecast_array, dtype=float)
+
+    position = 0
+    cooldown = 0
+    trades = 0
+    strat_rets = []
+
+    # Start where the smoothing window is valid
+    start_t = max(ARIMA_TRAIN_WINDOW, lookback)
+
+    for t in range(start_t, len(rets) - 1):
+        if cooldown > 0:
+            cooldown -= 1
+
+        # smoothed signal
+        sig = float(np.mean(fc[t - lookback + 1 : t + 1]))
+
+        # Enter
+        if position == 0:
+            if cooldown == 0:
+                if sig > entry_th:
+                    position = 1
+                    trades += 1
+                elif sig < -entry_th:
+                    position = -1
+                    trades += 1
+        # Exit
+        else:
+            if abs(sig) < exit_th:
+                position = 0
+                cooldown = cooldown_days
+
+        # Realized next-day return
+        strat_rets.append(position * rets[t + 1])
+
+    return np.asarray(strat_rets, dtype=float), trades
+
+# -----------------------------
+# Performance (Sharpe), Max Drawdown, Trade Penalty
+# -----------------------------
+def strategy_performance(strat_returns):
+    strat_returns = np.asarray(strat_returns, dtype=float)
+    returns_ann = np.mean(strat_returns) * 252
+    risk_ann = np.std(strat_returns) * np.sqrt(252)
+
+    if risk_ann == 0:
+        sharpe_ratio = -np.inf
+    else:
+        sharpe_ratio = returns_ann / risk_ann
+
+    return returns_ann, risk_ann, sharpe_ratio
+
+def max_drawdown(daily_returns):
+    daily_returns = np.asarray(daily_returns, dtype=float)
+    equity = np.cumprod(1.0 + daily_returns)
+    peak = np.maximum.accumulate(equity)
+    dd = (peak - equity) / (peak + 1e-12)
+    return float(np.max(dd))
+
+def trade_penalty(trades, min_trades, max_trades):
+    if trades < min_trades:
+        return float(min_trades - trades)
+    if trades > max_trades:
+        return float(trades - max_trades)
+    return 0.0
+
+# -----------------------------
+# (E)VALUATE — objective with constraints + penalties
+# -----------------------------
+def objective(params, returns_array, forecast_array):
+    """
+    Maximize:  J = Sharpe - lambda_dd*MaxDD - lambda_trades*TradePenalty
+
+    Constraints (hard cliffs):
+      - lookback in [5, 120]        (smoothing window)
+      - entry_th in [0.0005, 0.01]
+      - exit_th  in [0, entry_th]
+      - cooldown in [0, 10]
+    """
+    lookback, entry_th, exit_th, cooldown_days = params
+
+    if not (5 <= lookback <= 120):
+        return -np.inf
+    if not (0.0005 <= entry_th <= 0.01):
+        return -np.inf
+    if not (0.0 <= exit_th <= entry_th):
+        return -np.inf
+    if not (0 <= cooldown_days <= 10):
+        return -np.inf
+
+    strat_rets, trades = simulate_strategy(params, returns_array, forecast_array)
+
+    if len(strat_rets) < 50:
+        return -np.inf
+
+    pen = trade_penalty(trades, min_trades, max_trades)
+    _, _, sharpe = strategy_performance(strat_rets)
+    dd = max_drawdown(strat_rets)
+
+    return sharpe - lambda_dd * dd - lambda_trades * pen
+```
+
+### SA operators — (I)nitialization, (T)ransition, (D)etermination
+
+```{python}
+#| label: engine-operators
+# -----------------------------
+# (I)NITIALIZE — random starting solution
+# -----------------------------
+def initialize_params():
+    lookback = np.random.randint(5, 121)
+    entry_th = np.random.uniform(0.0005, 0.01)
+    exit_th = np.random.uniform(0.0, entry_th)
+    cooldown_days = np.random.randint(0, 11)
+    return [int(lookback), float(entry_th), float(exit_th), int(cooldown_days)]
+
+# -----------------------------
+# (T)RANSITION — neighbor generation (small tweak OR big jump)
+# -----------------------------
+def transition_params(params, p_big_jump=0.2, lookback_step=3, cooldown_step=1,
+                      entry_sigma=0.001, exit_sigma=0.001):
+    if np.random.rand() < p_big_jump:
+        return initialize_params()
+
+    lookback, entry_th, exit_th, cooldown_days = params
+
+    lookback = int(lookback + np.random.randint(-lookback_step, lookback_step + 1))
+    cooldown_days = int(cooldown_days + np.random.randint(-cooldown_step, cooldown_step + 1))
+    entry_th = float(entry_th + np.random.normal(0, entry_sigma))
+    exit_th = float(exit_th + np.random.normal(0, exit_sigma))
+
+    lookback = int(np.clip(lookback, 5, 120))
+    entry_th = float(np.clip(entry_th, 0.0005, 0.01))
+    exit_th = float(np.clip(exit_th, 0.0, entry_th))
+    cooldown_days = int(np.clip(cooldown_days, 0, 10))
+
+    return [lookback, entry_th, exit_th, cooldown_days]
+
+# -----------------------------
+# (D)ETERMINE — accept better moves always; worse moves with prob exp(Δ/T)
+# -----------------------------
+def determine(neighbor_score, current_score, temperature):
+    if neighbor_score > current_score:
+        return True
+    acceptance_probability = np.exp((neighbor_score - current_score) / temperature)
+    return np.random.rand() < acceptance_probability
+```
+
+### The Simulated Annealing loop
+
+> This function reads the SA hyperparameters (`initial_temp`, `cooling_rate`, `max_evals`, `min_temp`, and the neighbor-behavior values) as globals. That is intentional: the Q1 and Q2 chunks below set those globals **before** calling it, so you can run different configurations without touching the engine.
+>
+> The loop stops at whichever comes first: the temperature drops to `min_temp`, **or** `max_evals` iterations are used. It also records the search at every iteration (current score, best score so far, temperature) so we can plot it, and counts how many neighbors were accepted because they were better, accepted even though they were worse, or rejected.
+
+```{python}
+#| label: engine-sa
+def simulated_annealing(rets, forecast):
+    # (I) Initialize
+    current_params = initialize_params()
+    current_score = objective(current_params, rets, forecast)          # (E)
+
+    best_params, best_score = current_params, current_score
+    temperature = initial_temp
+    evals = 0
+
+    # History recorded at EVERY iteration (for the progress plots)
+    current_history = [current_score]   # score of the solution SA is sitting on
+    best_history    = [best_score]      # best score found so far
+    temp_history    = [temperature]
+
+    # Move counts (for discussing acceptance of worse moves)
+    n_better, n_worse_accepted, n_rejected = 0, 0, 0
+
+    while temperature > min_temp and evals < max_evals:
+        # (T) Transition
+        neighbor_params = transition_params(
+            current_params,
+            p_big_jump=p_big_jump,
+            lookback_step=lookback_step,
+            cooldown_step=cooldown_step,
+            entry_sigma=entry_sigma,
+            exit_sigma=exit_sigma,
+        )
+        # (E) Evaluate
+        neighbor_score = objective(neighbor_params, rets, forecast)
+
+        # (D) Determine
+        if determine(neighbor_score, current_score, temperature):
+            if neighbor_score > current_score:
+                n_better += 1
+            else:
+                n_worse_accepted += 1
+            current_params, current_score = neighbor_params, neighbor_score
+            if neighbor_score > best_score:
+                best_params, best_score = neighbor_params, neighbor_score
+        else:
+            n_rejected += 1
+
+        temperature *= cooling_rate
+        evals += 1
+
+        current_history.append(current_score)
+        best_history.append(best_score)
+        temp_history.append(temperature)
+
+    history = dict(
+        current=current_history, best=best_history, temp=temp_history,
+        evals=evals,
+        stop="min_temp reached" if temperature <= min_temp else "max_evals reached",
+        n_better=n_better, n_worse_accepted=n_worse_accepted, n_rejected=n_rejected,
+    )
+    return best_params, best_score, history
+```
+
+### (O)utput helpers
+
+```{python}
+#| label: engine-output
+# Print a run's results consistently
+def report(label, params, score, secs, hist):
+    lookback, entry_th, exit_th, cooldown = params
+    print(f"=== {label} ===")
+    print(f"  init_temp={initial_temp}, cooling_rate={cooling_rate}, "
+          f"max_evals={max_evals}, min_temp={min_temp}")
+    print(f"  p_big_jump={p_big_jump}, lookback_step={lookback_step}, "
+          f"cooldown_step={cooldown_step}, entry_sigma={entry_sigma}, exit_sigma={exit_sigma}")
+    print(f"  Best params [lookback, entry_th, exit_th, cooldown]: "
+          f"[{lookback}, {entry_th:.5f}, {exit_th:.5f}, {cooldown}]")
+    print(f"  Best objective (Sharpe - penalties): {score:.6f}")
+    print(f"  Execution time (SA): {secs:.3f} seconds")
+    print(f"  Iterations used: {hist['evals']} of max_evals={max_evals} "
+          f"(stopped: {hist['stop']})")
+    print(f"  Moves: {hist['n_better']} better accepted, "
+          f"{hist['n_worse_accepted']} worse accepted, {hist['n_rejected']} rejected")
+
+# Plot a run's progress: objective on top, temperature below
+def plot_progress(label, hist):
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True,
+                                   gridspec_kw={"height_ratios": [2, 1]})
+    ax1.plot(hist["current"], color="gray", linewidth=0.8, alpha=0.7,
+             label="Current solution's objective")
+    ax1.plot(hist["best"], color="b", linewidth=2, label="Best objective so far")
+    ax1.set_title(f"Simulated Annealing Progress — {label}")
+    ax1.set_ylabel("Objective (Sharpe − penalties)")
+    ax1.grid(True)
+    ax1.legend()
+
+    ax2.plot(hist["temp"], color="r", label="Temperature")
+    ax2.axhline(min_temp, color="r", linestyle="--", linewidth=1, label="min_temp")
+    ax2.set_yscale("log")
+    ax2.set_xlabel("Iteration")
+    ax2.set_ylabel("Temperature (log scale)")
+    ax2.grid(True)
+    ax2.legend()
+    plt.tight_layout()
+    plt.show()
+
+# Run SA with the CURRENT global hyperparameters, then report and plot
+def run_config(label):
+    cfg = dict(
+        initial_temp=initial_temp, cooling_rate=cooling_rate,
+        max_evals=max_evals, min_temp=min_temp,
+        p_big_jump=p_big_jump, lookback_step=lookback_step,
+        cooldown_step=cooldown_step, entry_sigma=entry_sigma, exit_sigma=exit_sigma,
+    )
+    np.random.seed(SEED)          # same starting point for every run
+    t0 = time.time()
+    bp, bs, hist = simulated_annealing(rets, forecast)
+    secs = time.time() - t0
+
+    report(label, bp, bs, secs, hist)
+    plot_progress(label, hist)
+    return dict(label=label, cfg=cfg, params=bp, score=bs, secs=secs, hist=hist)
+```
+
+## Data and ARIMA forecasts *(provided — runs once)*
+
+> This is the slow step (it fits ARIMA hundreds of times). It runs **once**, and every configuration you test below reuses these forecasts.
+
+```{python}
+#| label: data-arima
+prices = fetch_data(ticker, start_date, end_date)
+
+# returns from Close, remove blanks and bad values
+returns = prices.pct_change(fill_method=None)
+returns = returns.replace([np.inf, -np.inf], np.nan).dropna().astype(float)
+
+if len(returns) < 300:
+    raise ValueError("Not enough return data downloaded. Try a longer date range or a different ticker.")
+
+rets = returns.to_numpy(dtype=float)
+n = len(rets)
+
+# forecast[t] is made at time t using returns[t-ARIMA_TRAIN_WINDOW:t]
+# and is intended to predict the return at t+1 (applied for trading at t).
+forecast = np.full(n, np.nan)
+
+start_pre = time.time()
+for t in range(ARIMA_TRAIN_WINDOW, n - 1):
+    window = rets[t - ARIMA_TRAIN_WINDOW : t]
+    try:
+        forecast[t] = arima_next_return(window, order=ARIMA_ORDER, horizon=1)
+    except Exception:
+        forecast[t] = 0.0
+
+# Replace remaining NaNs with 0.0 (early indices)
+forecast = np.where(np.isfinite(forecast), forecast, 0.0)
+end_pre = time.time()
+
+print(f"Trading days of returns: {n}")
+print(f"Precomputed ARIMA forecasts in {end_pre - start_pre:.3f} seconds "
+      f"(fits: {max(0, (n-1) - ARIMA_TRAIN_WINDOW)})")
+
+# Visualize the signal SA will be thresholding
+plt.figure(figsize=(10, 5))
+plt.plot(returns.index, rets, color="gray", linewidth=0.6, alpha=0.6, label="Actual daily return")
+plt.plot(returns.index, forecast, color="b", linewidth=1.2, label="ARIMA 1-step-ahead forecast")
+plt.axhline(0, color="black", linewidth=0.8)
+plt.title(f"{ticker}: Daily Returns vs. ARIMA{ARIMA_ORDER} Forecasts")
+plt.xlabel("Date")
+plt.ylabel("Daily return")
+plt.grid(True)
+plt.legend()
+plt.show()
+```
+
+------------------------------------------------------------------------
+
+# Q1 — Baseline model *(20 pts)*
+
+Run the model as-is with the baseline SA hyperparameters. Do **not** change anything in this chunk.
+
+```{python}
+#| label: q1-baseline
+# --- Baseline SA globals (instructor sets — do not change) ---
+max_evals    = 1500
+initial_temp = 10
+cooling_rate = 0.99
+min_temp     = 0.0001
+
+# --- Baseline neighbor behavior (instructor sets — do not change) ---
+p_big_jump    = 0.2
+lookback_step = 3
+cooldown_step = 1
+entry_sigma   = 0.001
+exit_sigma    = 0.001
+
+baseline = run_config("Baseline")
+```
+
+> **Baseline results *(10 pts)* —** best params \[lookback, entry_th, exit_th, cooldown\]: **\[5, 0.01000, 0.01000, 8\]** • best objective (Sharpe − penalties): **1.020895** • runtime: **3.330 seconds**
+>
+> **Brief comment on the baseline search *(10 pts)*** (e.g., what stopped the run, how many worse moves were accepted, when did the best objective stop improving, is there room to improve?): *The run stopped when the tempreture hit the min_temp which was after 1146 out of 1500 iterations, it accepted 187 worse moves mostly early while the temperature was still high. the best objecive which was 1.02 stopped improving around itertion 460, after that the search was essentially frozen, so about 60% of the run was wasted which leaves clear room for improvement.*
+
+# Q2 — Improve the model *(70 pts, students edit)*
+
+Improve the search by modifying **at least 4** of the following SA hyperparameters (more is welcome), and justify **each** change. Your target is a **higher best objective** than the baseline.
+
+- **A. `initial_temp`** — starting temperature. Higher = accepts more worse moves early (more exploration).
+- **B. `cooling_rate`** — the temperature is multiplied by this every iteration. Closer to 1 = slower cooling (exploratory for longer).
+- **C. `min_temp`** — the run stops when the temperature drops to this value.
+- **D. `max_evals`** — the run also stops after this many iterations.
+- **E. `p_big_jump`** — probability that a neighbor is a brand-new random solution instead of a small tweak.
+- **F. `lookback_step`** — largest change to the smoothing window in one small tweak.
+- **G. `cooldown_step`** — largest change to the cooldown days in one small tweak.
+- **H. `entry_sigma`** — size of the random change to the entry threshold in one small tweak.
+- **I. `exit_sigma`** — size of the random change to the exit threshold in one small tweak.
+
+Change the values below, run, and record your results.
+
+> **Watch the stopping rule:** SA stops when the temperature reaches `min_temp` **or** when it has used `max_evals` iterations, whichever comes first. The number of iterations before `min_temp` stops the run is about `ln(min_temp / initial_temp) / ln(cooling_rate)`. For the baseline that is ln(0.0001 / 10) / ln(0.99) ≈ 1,146, which is less than `max_evals = 1500` — so changing `max_evals` alone does nothing for the baseline. The printout tells you which rule stopped each run.
+>
+> **Tip:** When you change several things at once, it is hard to tell which change caused the result. Try each change on its own first (re-run this chunk after each one and note the best objective), then combine the ones that help. Every run starts from the same random seed, but SA is still random: a small difference can come from luck, so check the progress plots too.
+
+```{python}
+#| label: q2-improve
+# ---- Change AT LEAST 4 of these from the baseline; justify each ----
+# --- SA globals ---
+max_evals    = 3000     # D  (baseline: 1500)
+initial_temp = 1     # A  (baseline: 10)
+cooling_rate = 0.997  # B  (baseline: 0.99)
+min_temp     = 0.1    # C  (baseline: 0.0001)
+
+# --- Neighbor behavior ---
+p_big_jump    = 0.2      # E  (baseline: 0.2)
+lookback_step = 3        # F  (baseline: 3)
+cooldown_step = 1        # G  (baseline: 1)
+entry_sigma   = 0.001    # H  (baseline: 0.001)
+exit_sigma    = 0.001    # I  (baseline: 0.001)
+# ------------------------------------------------------------------
+
+improved = run_config("Improved")
+
+plt.figure(figsize=(10, 6))
+plt.plot(baseline["hist"]["best"], linestyle="--", color="gray", label="Baseline")
+plt.plot(improved["hist"]["best"], linestyle="-", color="b", label="Improved model")
+plt.title("Simulated Annealing Progress — Baseline vs. Improved Model (best objective so far)")
+plt.xlabel("Iteration")
+plt.ylabel("Objective (Sharpe − penalties)")
+plt.grid(True)
+plt.legend()
+plt.show()
+```
+
+### Side-by-side comparison *(provided — do not change)*
+
+The first table compares the settings and search behavior. The second breaks each best objective into its parts, so you can see *why* it scored the way it did. The chart shows the trading strategy each run found.
+
+```{python}
+#| label: q2-compare
+runs = [baseline, improved]
+labels = [r["label"] for r in runs]
+
+# --- Table 1: settings and search behavior ---
+settings = pd.DataFrame([{
+    **r["cfg"],
+    "iters_used": r["hist"]["evals"],
+    "stopped_by": r["hist"]["stop"],
+    "better_acc": r["hist"]["n_better"],
+    "worse_acc": r["hist"]["n_worse_accepted"],
+    "rejected": r["hist"]["n_rejected"],
+    "time_s": round(r["secs"], 2),
+} for r in runs], index=labels).T
+print("Settings and search behavior")
+print(settings.to_string())
+
+# --- Table 2: best parameters and what the objective is made of ---
+rows = []
+for r in runs:
+    lookback, entry_th, exit_th, cooldown = r["params"]
+    strat_rets, trades = simulate_strategy(r["params"], rets, forecast)
+    ann_ret, ann_risk, sharpe = strategy_performance(strat_rets)
+    rows.append({
+        "lookback": lookback, "entry_th": round(entry_th, 5),
+        "exit_th": round(exit_th, 5), "cooldown": cooldown,
+        "trades": trades, "ann_return": round(ann_ret, 4),
+        "Sharpe": round(sharpe, 4), "MaxDD": round(max_drawdown(strat_rets), 4),
+        "best_obj": round(r["score"], 4),
+    })
+breakdown = pd.DataFrame(rows, index=labels)
+print("\nBest parameters and objective breakdown "
+      "(best_obj = Sharpe - 0.5*MaxDD - 0.02*trade penalty)")
+print(breakdown.to_string())
+print(f"\nBest objective — baseline: {baseline['score']:.4f}   improved: {improved['score']:.4f}")
+
+# --- Growth of $1: each run's best strategy vs. buy-and-hold ---
+plt.figure(figsize=(10, 6))
+bh_dates = returns.index[ARIMA_TRAIN_WINDOW + 1:]
+plt.plot(bh_dates, np.cumprod(1 + rets[ARIMA_TRAIN_WINDOW + 1:]),
+         color="black", linestyle=":", label=f"Buy and hold {ticker}")
+for r, style, color in [(baseline, "--", "gray"), (improved, "-", "b")]:
+    strat_rets, _ = simulate_strategy(r["params"], rets, forecast)
+    start_t = max(ARIMA_TRAIN_WINDOW, r["params"][0])
+    dates = returns.index[start_t + 1 : start_t + 1 + len(strat_rets)]
+    plt.plot(dates, np.cumprod(1 + strat_rets), linestyle=style, color=color,
+             linewidth=1.5, label=r["label"])
+plt.title("Growth of $1 — Baseline vs. Improved Strategy vs. Buy and Hold (in-sample)")
+plt.xlabel("Date")
+plt.ylabel("Value of $1")
+plt.grid(True)
+plt.legend()
+plt.show()
+```
+
+
+
+
+
+> **Note:** The growth-of-\$1 chart uses the same data SA tuned on (*in-sample*). It shows what each objective score looks like as a trading result; it is not a prediction of future performance. A higher objective does not always mean more money, because the objective also penalizes drawdown and trade frequency.
+
+> **My changes and justifications *(40 pts: 10 per change, at least 4 changes)*** (one line per change you made; delete the rows you did not use):
+>
+> - **A. `initial_temp`:** new value *1* — why: *the start of 10 was too hot so the baseline accepted almost every worse move early and wanderded randomly, where as when i chnage it to one it still explores but starts improving sooner*  — best objective with this change alone: *0.756242 which is lower then the baseline*
+> - **B. `cooling_rate`:** new value *0.997* — why: *the baseline cooled so fast that it froze around iteration 460 so slower cooler keeps the search active and improving for longer instead of just getting stuck* — best objective with this change alone: *1.054634 which is better then the baseline*
+> - **C. `min_temp`:** new value *0.1* — why: *in the baseline nothing inproved once the tempreture dropped below about 0.1 so stopping there then skips the wasted frozen iteration and saves time* — best objective with this change alone: *1.020895 same score as the baseline but in 1.14 seconds*
+> - **D. `max_evals`:** new value *3000* — why: *this gives the slower cooling schedule room so the iteration cap never cuts the search short , just bu itself it dosnt change the baseline becasue the basline already stops at 1146 iteration* — best objective with this change alone: *1.020895*
+
+> **Final combined model *(10 pts)* —** best params \[lookback, entry_th, exit_th, cooldown\]: *5, 0.00082, 0.00030, 10* • best objective (Sharpe − penalties): *1.145180* • runtime: *2.379*
+>
+> **What happened vs. baseline *(20 pts)*** (did the best objective, best parameters, or runtime change? Which change mattered most, and why do you think so? Use the progress plots and the move counts as evidence, and refer to **exploration vs. exploitation**, **step size / big jumps**, or **acceptance of worse moves**): *the best objective went up from 1.021 to 1.145, and the run was shorter 767 iterations instead of 1146 so the runtime also dropped a bit, The best parameters changed alot. the baseline ended up on the edges of the allowed ranges , the entry and exit threshols were both at 0.01 while the improved model found much less threshols with the entry at 0.00082 and the exit at 0.00030 and the longest cooldown of 10. It scored higher because the sharpe ratio went up from 1.08 to 1.36, max drawdown also rose from 12% to 43% but the sharpe gain was bigger then the extra drawdown penalty. Also both runs stayed inside the 5 to 200 trade range 7 and 11 trades so neigher paid a trade penalty. The chnaged that mattered the most was cooling rate, it was the only single change the beat the baseline because slower cooling kept the search exploring for longer instead of freezing around iteration 460 Lowering initial temp alone actually hurt (0.756), because with fast cooling it froze too early, but combined with slower cooling it cut down the random acceptance of worse moves at the start, and together they reached 1.145.*
+
+# Q3 — Connect to UFM / ITEDO *(10 pts)*
+
+For the hyperparameters you changed, which UFM step did each one affect — **Transition** (how neighbors are generated), **Determination** (whether a worse neighbor is accepted), or the **termination criterion** (when the loop stops)? Explain in 2–4 sentences how that change in the step influenced your final best objective.
+
+> *Initial temp and cooling rate affected the Determination step, because temperature controls how often worse moves are accepted so, Starting cooler and cooling slower helped the search explore carefully for longer and the helped raised the best score to 1.145. Min temp and max evals affected the termination criterion: min temp stopped the run once it stopped improving, and max evals made sure it didn't stop too early.*
+
+## Submitting your file
+
+All of your edits live in this `.qmd`, so this file **is** your submission. Render it to confirm everything runs, then upload the `.qmd` to **Gradescope**. If you worked with a partner, submit once and add your partner to the submission in Gradescope.

@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>hw_sa</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="HW_SA_files/libs/clipboard/clipboard.min.js"></script>
+<script src="HW_SA_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="HW_SA_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="HW_SA_files/libs/quarto-html/popper.min.js"></script>
+<script src="HW_SA_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="HW_SA_files/libs/quarto-html/anchor.min.js"></script>
+<link href="HW_SA_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="HW_SA_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="HW_SA_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="HW_SA_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="HW_SA_files/libs/bootstrap/bootstrap-215b371544c282197b31c8aa00ce3677.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+
+
+
+<hr>
+<p>title: “Simulated Annealing: Trading Strategy Calibration” author: “Connor Kruger” date: today jupyter: WMMSBA format: html: toc: true toc-depth: 3 code-fold: false theme: cosmo embed-resources: true execute: warning: false message: false —</p>
+<section id="how-to-use-this-file" class="level2">
+<h2 class="anchored" data-anchor-id="how-to-use-this-file">How to use this file</h2>
+<p>For this assignment you will:</p>
+<ol type="1">
+<li><p>Put your name(s) in the <code>author:</code> field above. You may work with one other person; turn in one assignment on <strong>Gradescope</strong>. Once one person submits, they can add their teammate to the submission.</p></li>
+<li><p>Run the chunks <strong>in order, top to bottom</strong>. The ARIMA forecasts are precomputed <strong>once</strong> near the top, then reused by every configuration you test.</p></li>
+<li><p>Run <strong>Q1</strong> (baseline), then do <strong>Q2</strong> (change <strong>at least 4</strong> SA hyperparameters to improve the model and justify each one), then answer <strong>Q3</strong>. Fill in the answer blocks as you go.</p></li>
+<li><p>Render to HTML to confirm everything runs. In a terminal, first <code>cd</code> to the folder that contains this file, then render it by name:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> path/to/your/folder</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render HW_SA.qmd</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Always include the file name. Running <code>quarto render</code> by itself gives the error “The specified directory (‘.’) is not a Quarto project.” If you renamed the file, use your file’s name instead of <code>HW_SA.qmd</code>.</p></li>
+<li><p>Submit the <code>.qmd</code> on <strong>Gradescope</strong>.</p></li>
+</ol>
+<blockquote class="blockquote">
+<p><strong>Only the chunks marked “students edit” are yours to change.</strong> The engine (data fetch, ARIMA forecasts, strategy, objective, SA operators, SA loop) is provided — read it to understand the logic, but leave it as-is. Your task is to tune the SA hyperparameters and justify your choices, not to rewrite the model.</p>
+</blockquote>
+<hr>
+</section>
+<section id="overview" class="level2">
+<h2 class="anchored" data-anchor-id="overview">Overview</h2>
+<p>This model downloads historical data for a single stock (TSLA), computes daily returns, and precomputes rolling <strong>ARIMA(1,1,1)</strong> one-step-ahead forecasts to create a predictive <strong>signal</strong>. It then uses <strong>Simulated Annealing (SA)</strong> to optimize four trading parameters — signal smoothing window, entry threshold, exit threshold, and cooldown period — for a long/short threshold-based strategy that takes positions based on the smoothed ARIMA signal.</p>
+<p>The objective function scores each parameter set by <strong>maximizing annualized Sharpe ratio</strong> while <strong>penalizing maximum drawdown and unrealistic trade frequency</strong>, with hard constraints that create a rugged optimization landscape. In short, the model separates <strong>forecasting (ARIMA)</strong> from <strong>decision calibration (Simulated Annealing)</strong> to find robust trading rules that balance return, risk, and trading behavior. To keep things simple, the Sharpe ratio here assumes a risk-free rate of 0.</p>
+<p>You may use AI to help you understand the logic and the finance terms.</p>
+<p><strong>Your goal</strong> is to improve the search by tuning the Simulated Annealing hyperparameters — find a <strong>higher best objective</strong> than the baseline — and justify each change. First, get to know the program and figure out the logic — and where the <strong>UFM framework (ITEDO: Initialization, Transition, Evaluation, Determination, Output)</strong> comes into play. The tunable hyperparameters are:</p>
+<pre><code>max_evals
+initial_temp
+cooling_rate
+min_temp
+p_big_jump
+lookback_step
+cooldown_step
+entry_sigma
+exit_sigma</code></pre>
+<section id="trading-strategy-calibration-precomputed-arima-thresholds" class="level3">
+<h3 class="anchored" data-anchor-id="trading-strategy-calibration-precomputed-arima-thresholds">Trading strategy calibration (precomputed ARIMA + thresholds)</h3>
+<ul>
+<li>Precompute ARIMA 1-step-ahead forecasts <strong>once</strong> for the whole returns series.</li>
+<li>Then SA only tunes four parameters:
+<ul>
+<li><code>lookback</code> = smoothing window applied to the precomputed ARIMA forecasts</li>
+<li><code>entry_th</code> = entry threshold</li>
+<li><code>exit_th</code> = exit threshold</li>
+<li><code>cooldown</code> = cooldown days after an exit</li>
+</ul></li>
+<li>Objective: maximize <code>Sharpe - lambda_dd * MaxDrawdown - lambda_trades * TradePenalty</code></li>
+<li>The trade penalty encourages a reasonable trade frequency (5–200 trades total).</li>
+<li>Constraints are implemented as hard cliffs in the objective (it returns <code>-inf</code> if a constraint is violated).</li>
+</ul>
+</section>
+</section>
+<section id="setup" class="level2">
+<h2 class="anchored" data-anchor-id="setup">Setup</h2>
+<div id="c8773b97" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yfinance <span class="im">as</span> yf</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.tsa.arima.model <span class="im">import</span> ARIMA</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="model-parameters-instructor-sets-do-not-change" class="level2">
+<h2 class="anchored" data-anchor-id="model-parameters-instructor-sets-do-not-change">Model parameters <em>(instructor sets — do not change)</em></h2>
+<div id="parameters" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Penalty parameters for the objective</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>lambda_dd     <span class="op">=</span> <span class="fl">0.5</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>lambda_trades <span class="op">=</span> <span class="fl">0.02</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>min_trades    <span class="op">=</span> <span class="dv">5</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>max_trades    <span class="op">=</span> <span class="dv">200</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Stock and historical window (2 years)</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>ticker     <span class="op">=</span> <span class="st">"TSLA"</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>start_date <span class="op">=</span> <span class="st">"2024-01-01"</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>end_date   <span class="op">=</span> <span class="st">"2026-01-01"</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Fixed ARIMA spec for precomputation (NOT tuned by SA)</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>ARIMA_ORDER        <span class="op">=</span> (<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>ARIMA_TRAIN_WINDOW <span class="op">=</span> <span class="dv">60</span>   <span class="co"># rolling training window; keeps runtime reasonable</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Random seed: SA starts from a random solution and takes random steps.</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Fixing the seed makes your numbers the same every time you render, and gives</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="co"># the baseline and improved runs the same starting point, so differences</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="co"># between them come from your hyperparameters, not from luck.</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>SEED <span class="op">=</span> <span class="dv">42</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="engine-provided-do-not-change" class="level2">
+<h2 class="anchored" data-anchor-id="engine-provided-do-not-change">Engine <em>(provided — do not change)</em></h2>
+<section id="data-and-arima-helpers" class="level3">
+<h3 class="anchored" data-anchor-id="data-and-arima-helpers">Data and ARIMA helpers</h3>
+<div id="engine-data" class="cell" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Fetch closing prices for one ticker as a pandas Series</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (newer yfinance versions return a table with one column per ticker, so we pick ours)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fetch_data(ticker, start_date, end_date):</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> yf.download(ticker, start<span class="op">=</span>start_date, end<span class="op">=</span>end_date,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>                       auto_adjust<span class="op">=</span><span class="va">True</span>, progress<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    close <span class="op">=</span> data[<span class="st">"Close"</span>]</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">isinstance</span>(close, pd.DataFrame):</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        close <span class="op">=</span> close[ticker]</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> close.dropna().empty:</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"No price data downloaded for </span><span class="sc">{</span>ticker<span class="sc">}</span><span class="ss">. "</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>                         <span class="st">"Check the ticker spelling and try again."</span>)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> close</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="co"># ARIMA helper: forecast of the next day's return</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> arima_next_return(series, order<span class="op">=</span>(<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>), horizon<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    series <span class="op">=</span> np.asarray(series)</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> ARIMA(series, order<span class="op">=</span>order)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    model_fit <span class="op">=</span> model.fit()</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    fc <span class="op">=</span> model_fit.forecast(steps<span class="op">=</span>horizon)</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.mean(fc))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="strategy-performance-and-objective-evaluation" class="level3">
+<h3 class="anchored" data-anchor-id="strategy-performance-and-objective-evaluation">Strategy, performance, and objective — (E)valuation</h3>
+<div id="engine-objective" class="cell" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Strategy simulation using PRECOMPUTED ARIMA forecasts</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> simulate_strategy(params, returns_array, forecast_array):</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co">    Params = [lookback, entry_th, exit_th, cooldown_days]</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co">    lookback SMOOTHS the precomputed ARIMA forecast signal:</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co">        signal_t = mean(forecast[t-lookback+1 : t+1])</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co">    Trading rules (threshold on signal_t):</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">    - enter long  if signal_t &gt;  entry_th   (+1 position)</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="co">    - enter short if signal_t &lt; -entry_th   (-1 position)</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="co">    - exit        if abs(signal_t) &lt; exit_th ( 0 position)</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co">      * long  -&gt; profit if price rises, lose if it falls</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="co">      * short -&gt; profit if price falls, lose if it rises</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="co">    - cooldown after exit</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="co">    Output: strategy daily returns array + trade count</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    lookback, entry_th, exit_th, cooldown_days <span class="op">=</span> params</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    rets <span class="op">=</span> np.asarray(returns_array, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>    fc <span class="op">=</span> np.asarray(forecast_array, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>    position <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>    cooldown <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>    trades <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>    strat_rets <span class="op">=</span> []</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Start where the smoothing window is valid</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    start_t <span class="op">=</span> <span class="bu">max</span>(ARIMA_TRAIN_WINDOW, lookback)</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(start_t, <span class="bu">len</span>(rets) <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> cooldown <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>            cooldown <span class="op">-=</span> <span class="dv">1</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># smoothed signal</span></span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>        sig <span class="op">=</span> <span class="bu">float</span>(np.mean(fc[t <span class="op">-</span> lookback <span class="op">+</span> <span class="dv">1</span> : t <span class="op">+</span> <span class="dv">1</span>]))</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Enter</span></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> position <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> cooldown <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> sig <span class="op">&gt;</span> entry_th:</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>                    position <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>                    trades <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>                <span class="cf">elif</span> sig <span class="op">&lt;</span> <span class="op">-</span>entry_th:</span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>                    position <span class="op">=</span> <span class="op">-</span><span class="dv">1</span></span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a>                    trades <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Exit</span></span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="bu">abs</span>(sig) <span class="op">&lt;</span> exit_th:</span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a>                position <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>                cooldown <span class="op">=</span> cooldown_days</span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Realized next-day return</span></span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>        strat_rets.append(position <span class="op">*</span> rets[t <span class="op">+</span> <span class="dv">1</span>])</span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.asarray(strat_rets, dtype<span class="op">=</span><span class="bu">float</span>), trades</span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a><span class="co"># Performance (Sharpe), Max Drawdown, Trade Penalty</span></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> strategy_performance(strat_returns):</span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a>    strat_returns <span class="op">=</span> np.asarray(strat_returns, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a>    returns_ann <span class="op">=</span> np.mean(strat_returns) <span class="op">*</span> <span class="dv">252</span></span>
+<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a>    risk_ann <span class="op">=</span> np.std(strat_returns) <span class="op">*</span> np.sqrt(<span class="dv">252</span>)</span>
+<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> risk_ann <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a>        sharpe_ratio <span class="op">=</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a>        sharpe_ratio <span class="op">=</span> returns_ann <span class="op">/</span> risk_ann</span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> returns_ann, risk_ann, sharpe_ratio</span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> max_drawdown(daily_returns):</span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a>    daily_returns <span class="op">=</span> np.asarray(daily_returns, dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a>    equity <span class="op">=</span> np.cumprod(<span class="fl">1.0</span> <span class="op">+</span> daily_returns)</span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a>    peak <span class="op">=</span> np.maximum.accumulate(equity)</span>
+<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a>    dd <span class="op">=</span> (peak <span class="op">-</span> equity) <span class="op">/</span> (peak <span class="op">+</span> <span class="fl">1e-12</span>)</span>
+<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">float</span>(np.<span class="bu">max</span>(dd))</span>
+<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> trade_penalty(trades, min_trades, max_trades):</span>
+<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> trades <span class="op">&lt;</span> min_trades:</span>
+<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">float</span>(min_trades <span class="op">-</span> trades)</span>
+<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> trades <span class="op">&gt;</span> max_trades:</span>
+<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">float</span>(trades <span class="op">-</span> max_trades)</span>
+<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fl">0.0</span></span>
+<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a><span class="co"># (E)VALUATE — objective with constraints + penalties</span></span>
+<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> objective(params, returns_array, forecast_array):</span>
+<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""</span></span>
+<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a><span class="co">    Maximize:  J = Sharpe - lambda_dd*MaxDD - lambda_trades*TradePenalty</span></span>
+<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a><span class="co">    Constraints (hard cliffs):</span></span>
+<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a><span class="co">      - lookback in [5, 120]        (smoothing window)</span></span>
+<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a><span class="co">      - entry_th in [0.0005, 0.01]</span></span>
+<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a><span class="co">      - exit_th  in [0, entry_th]</span></span>
+<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a><span class="co">      - cooldown in [0, 10]</span></span>
+<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb6-102"><a href="#cb6-102" aria-hidden="true" tabindex="-1"></a>    lookback, entry_th, exit_th, cooldown_days <span class="op">=</span> params</span>
+<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (<span class="dv">5</span> <span class="op">&lt;=</span> lookback <span class="op">&lt;=</span> <span class="dv">120</span>):</span>
+<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-106"><a href="#cb6-106" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (<span class="fl">0.0005</span> <span class="op">&lt;=</span> entry_th <span class="op">&lt;=</span> <span class="fl">0.01</span>):</span>
+<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (<span class="fl">0.0</span> <span class="op">&lt;=</span> exit_th <span class="op">&lt;=</span> entry_th):</span>
+<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-110"><a href="#cb6-110" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (<span class="dv">0</span> <span class="op">&lt;=</span> cooldown_days <span class="op">&lt;=</span> <span class="dv">10</span>):</span>
+<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a>    strat_rets, trades <span class="op">=</span> simulate_strategy(params, returns_array, forecast_array)</span>
+<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(strat_rets) <span class="op">&lt;</span> <span class="dv">50</span>:</span>
+<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>np.inf</span>
+<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a>    pen <span class="op">=</span> trade_penalty(trades, min_trades, max_trades)</span>
+<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a>    _, _, sharpe <span class="op">=</span> strategy_performance(strat_rets)</span>
+<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a>    dd <span class="op">=</span> max_drawdown(strat_rets)</span>
+<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> sharpe <span class="op">-</span> lambda_dd <span class="op">*</span> dd <span class="op">-</span> lambda_trades <span class="op">*</span> pen</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="sa-operators-initialization-transition-determination" class="level3">
+<h3 class="anchored" data-anchor-id="sa-operators-initialization-transition-determination">SA operators — (I)nitialization, (T)ransition, (D)etermination</h3>
+<div id="engine-operators" class="cell" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (I)NITIALIZE — random starting solution</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> initialize_params():</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    lookback <span class="op">=</span> np.random.randint(<span class="dv">5</span>, <span class="dv">121</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    entry_th <span class="op">=</span> np.random.uniform(<span class="fl">0.0005</span>, <span class="fl">0.01</span>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    exit_th <span class="op">=</span> np.random.uniform(<span class="fl">0.0</span>, entry_th)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    cooldown_days <span class="op">=</span> np.random.randint(<span class="dv">0</span>, <span class="dv">11</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [<span class="bu">int</span>(lookback), <span class="bu">float</span>(entry_th), <span class="bu">float</span>(exit_th), <span class="bu">int</span>(cooldown_days)]</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co"># (T)RANSITION — neighbor generation (small tweak OR big jump)</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> transition_params(params, p_big_jump<span class="op">=</span><span class="fl">0.2</span>, lookback_step<span class="op">=</span><span class="dv">3</span>, cooldown_step<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>                      entry_sigma<span class="op">=</span><span class="fl">0.001</span>, exit_sigma<span class="op">=</span><span class="fl">0.001</span>):</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> np.random.rand() <span class="op">&lt;</span> p_big_jump:</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> initialize_params()</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    lookback, entry_th, exit_th, cooldown_days <span class="op">=</span> params</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    lookback <span class="op">=</span> <span class="bu">int</span>(lookback <span class="op">+</span> np.random.randint(<span class="op">-</span>lookback_step, lookback_step <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    cooldown_days <span class="op">=</span> <span class="bu">int</span>(cooldown_days <span class="op">+</span> np.random.randint(<span class="op">-</span>cooldown_step, cooldown_step <span class="op">+</span> <span class="dv">1</span>))</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    entry_th <span class="op">=</span> <span class="bu">float</span>(entry_th <span class="op">+</span> np.random.normal(<span class="dv">0</span>, entry_sigma))</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>    exit_th <span class="op">=</span> <span class="bu">float</span>(exit_th <span class="op">+</span> np.random.normal(<span class="dv">0</span>, exit_sigma))</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>    lookback <span class="op">=</span> <span class="bu">int</span>(np.clip(lookback, <span class="dv">5</span>, <span class="dv">120</span>))</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>    entry_th <span class="op">=</span> <span class="bu">float</span>(np.clip(entry_th, <span class="fl">0.0005</span>, <span class="fl">0.01</span>))</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    exit_th <span class="op">=</span> <span class="bu">float</span>(np.clip(exit_th, <span class="fl">0.0</span>, entry_th))</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>    cooldown_days <span class="op">=</span> <span class="bu">int</span>(np.clip(cooldown_days, <span class="dv">0</span>, <span class="dv">10</span>))</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [lookback, entry_th, exit_th, cooldown_days]</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="co"># (D)ETERMINE — accept better moves always; worse moves with prob exp(Δ/T)</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="co"># -----------------------------</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> determine(neighbor_score, current_score, temperature):</span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> neighbor_score <span class="op">&gt;</span> current_score:</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>    acceptance_probability <span class="op">=</span> np.exp((neighbor_score <span class="op">-</span> current_score) <span class="op">/</span> temperature)</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.random.rand() <span class="op">&lt;</span> acceptance_probability</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="the-simulated-annealing-loop" class="level3">
+<h3 class="anchored" data-anchor-id="the-simulated-annealing-loop">The Simulated Annealing loop</h3>
+<blockquote class="blockquote">
+<p>This function reads the SA hyperparameters (<code>initial_temp</code>, <code>cooling_rate</code>, <code>max_evals</code>, <code>min_temp</code>, and the neighbor-behavior values) as globals. That is intentional: the Q1 and Q2 chunks below set those globals <strong>before</strong> calling it, so you can run different configurations without touching the engine.</p>
+<p>The loop stops at whichever comes first: the temperature drops to <code>min_temp</code>, <strong>or</strong> <code>max_evals</code> iterations are used. It also records the search at every iteration (current score, best score so far, temperature) so we can plot it, and counts how many neighbors were accepted because they were better, accepted even though they were worse, or rejected.</p>
+</blockquote>
+<div id="engine-sa" class="cell" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> simulated_annealing(rets, forecast):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># (I) Initialize</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    current_params <span class="op">=</span> initialize_params()</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    current_score <span class="op">=</span> objective(current_params, rets, forecast)          <span class="co"># (E)</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    best_params, best_score <span class="op">=</span> current_params, current_score</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    temperature <span class="op">=</span> initial_temp</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    evals <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># History recorded at EVERY iteration (for the progress plots)</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    current_history <span class="op">=</span> [current_score]   <span class="co"># score of the solution SA is sitting on</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    best_history    <span class="op">=</span> [best_score]      <span class="co"># best score found so far</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    temp_history    <span class="op">=</span> [temperature]</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Move counts (for discussing acceptance of worse moves)</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    n_better, n_worse_accepted, n_rejected <span class="op">=</span> <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> temperature <span class="op">&gt;</span> min_temp <span class="kw">and</span> evals <span class="op">&lt;</span> max_evals:</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>        <span class="co"># (T) Transition</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>        neighbor_params <span class="op">=</span> transition_params(</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>            current_params,</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>            p_big_jump<span class="op">=</span>p_big_jump,</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>            lookback_step<span class="op">=</span>lookback_step,</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>            cooldown_step<span class="op">=</span>cooldown_step,</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>            entry_sigma<span class="op">=</span>entry_sigma,</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>            exit_sigma<span class="op">=</span>exit_sigma,</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>        <span class="co"># (E) Evaluate</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>        neighbor_score <span class="op">=</span> objective(neighbor_params, rets, forecast)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a>        <span class="co"># (D) Determine</span></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> determine(neighbor_score, current_score, temperature):</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> neighbor_score <span class="op">&gt;</span> current_score:</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>                n_better <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a>            <span class="cf">else</span>:</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a>                n_worse_accepted <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a>            current_params, current_score <span class="op">=</span> neighbor_params, neighbor_score</span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> neighbor_score <span class="op">&gt;</span> best_score:</span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a>                best_params, best_score <span class="op">=</span> neighbor_params, neighbor_score</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a>            n_rejected <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        temperature <span class="op">*=</span> cooling_rate</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>        evals <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>        current_history.append(current_score)</span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>        best_history.append(best_score)</span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>        temp_history.append(temperature)</span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a>    history <span class="op">=</span> <span class="bu">dict</span>(</span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a>        current<span class="op">=</span>current_history, best<span class="op">=</span>best_history, temp<span class="op">=</span>temp_history,</span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a>        evals<span class="op">=</span>evals,</span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a>        stop<span class="op">=</span><span class="st">"min_temp reached"</span> <span class="cf">if</span> temperature <span class="op">&lt;=</span> min_temp <span class="cf">else</span> <span class="st">"max_evals reached"</span>,</span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a>        n_better<span class="op">=</span>n_better, n_worse_accepted<span class="op">=</span>n_worse_accepted, n_rejected<span class="op">=</span>n_rejected,</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> best_params, best_score, history</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="output-helpers" class="level3">
+<h3 class="anchored" data-anchor-id="output-helpers">(O)utput helpers</h3>
+<div id="engine-output" class="cell" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Print a run's results consistently</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> report(label, params, score, secs, hist):</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    lookback, entry_th, exit_th, cooldown <span class="op">=</span> params</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"=== </span><span class="sc">{</span>label<span class="sc">}</span><span class="ss"> ==="</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  init_temp=</span><span class="sc">{</span>initial_temp<span class="sc">}</span><span class="ss">, cooling_rate=</span><span class="sc">{</span>cooling_rate<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"max_evals=</span><span class="sc">{</span>max_evals<span class="sc">}</span><span class="ss">, min_temp=</span><span class="sc">{</span>min_temp<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  p_big_jump=</span><span class="sc">{</span>p_big_jump<span class="sc">}</span><span class="ss">, lookback_step=</span><span class="sc">{</span>lookback_step<span class="sc">}</span><span class="ss">, "</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"cooldown_step=</span><span class="sc">{</span>cooldown_step<span class="sc">}</span><span class="ss">, entry_sigma=</span><span class="sc">{</span>entry_sigma<span class="sc">}</span><span class="ss">, exit_sigma=</span><span class="sc">{</span>exit_sigma<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  Best params [lookback, entry_th, exit_th, cooldown]: "</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"[</span><span class="sc">{</span>lookback<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>entry_th<span class="sc">:.5f}</span><span class="ss">, </span><span class="sc">{</span>exit_th<span class="sc">:.5f}</span><span class="ss">, </span><span class="sc">{</span>cooldown<span class="sc">}</span><span class="ss">]"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  Best objective (Sharpe - penalties): </span><span class="sc">{</span>score<span class="sc">:.6f}</span><span class="ss">"</span>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  Execution time (SA): </span><span class="sc">{</span>secs<span class="sc">:.3f}</span><span class="ss"> seconds"</span>)</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  Iterations used: </span><span class="sc">{</span>hist[<span class="st">'evals'</span>]<span class="sc">}</span><span class="ss"> of max_evals=</span><span class="sc">{</span>max_evals<span class="sc">}</span><span class="ss"> "</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"(stopped: </span><span class="sc">{</span>hist[<span class="st">'stop'</span>]<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"  Moves: </span><span class="sc">{</span>hist[<span class="st">'n_better'</span>]<span class="sc">}</span><span class="ss"> better accepted, "</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f"</span><span class="sc">{</span>hist[<span class="st">'n_worse_accepted'</span>]<span class="sc">}</span><span class="ss"> worse accepted, </span><span class="sc">{</span>hist[<span class="st">'n_rejected'</span>]<span class="sc">}</span><span class="ss"> rejected"</span>)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot a run's progress: objective on top, temperature below</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_progress(label, hist):</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>    fig, (ax1, ax2) <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">1</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">7</span>), sharex<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>                                   gridspec_kw<span class="op">=</span>{<span class="st">"height_ratios"</span>: [<span class="dv">2</span>, <span class="dv">1</span>]})</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>    ax1.plot(hist[<span class="st">"current"</span>], color<span class="op">=</span><span class="st">"gray"</span>, linewidth<span class="op">=</span><span class="fl">0.8</span>, alpha<span class="op">=</span><span class="fl">0.7</span>,</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>             label<span class="op">=</span><span class="st">"Current solution's objective"</span>)</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>    ax1.plot(hist[<span class="st">"best"</span>], color<span class="op">=</span><span class="st">"b"</span>, linewidth<span class="op">=</span><span class="dv">2</span>, label<span class="op">=</span><span class="st">"Best objective so far"</span>)</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>    ax1.set_title(<span class="ss">f"Simulated Annealing Progress — </span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>    ax1.set_ylabel(<span class="st">"Objective (Sharpe − penalties)"</span>)</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a>    ax1.grid(<span class="va">True</span>)</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>    ax1.legend()</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>    ax2.plot(hist[<span class="st">"temp"</span>], color<span class="op">=</span><span class="st">"r"</span>, label<span class="op">=</span><span class="st">"Temperature"</span>)</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>    ax2.axhline(min_temp, color<span class="op">=</span><span class="st">"r"</span>, linestyle<span class="op">=</span><span class="st">"--"</span>, linewidth<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"min_temp"</span>)</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>    ax2.set_yscale(<span class="st">"log"</span>)</span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>    ax2.set_xlabel(<span class="st">"Iteration"</span>)</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a>    ax2.set_ylabel(<span class="st">"Temperature (log scale)"</span>)</span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>    ax2.grid(<span class="va">True</span>)</span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>    ax2.legend()</span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>    plt.tight_layout()</span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>    plt.show()</span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a><span class="co"># Run SA with the CURRENT global hyperparameters, then report and plot</span></span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_config(label):</span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>    cfg <span class="op">=</span> <span class="bu">dict</span>(</span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>        initial_temp<span class="op">=</span>initial_temp, cooling_rate<span class="op">=</span>cooling_rate,</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a>        max_evals<span class="op">=</span>max_evals, min_temp<span class="op">=</span>min_temp,</span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>        p_big_jump<span class="op">=</span>p_big_jump, lookback_step<span class="op">=</span>lookback_step,</span>
+<span id="cb9-46"><a href="#cb9-46" aria-hidden="true" tabindex="-1"></a>        cooldown_step<span class="op">=</span>cooldown_step, entry_sigma<span class="op">=</span>entry_sigma, exit_sigma<span class="op">=</span>exit_sigma,</span>
+<span id="cb9-47"><a href="#cb9-47" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb9-48"><a href="#cb9-48" aria-hidden="true" tabindex="-1"></a>    np.random.seed(SEED)          <span class="co"># same starting point for every run</span></span>
+<span id="cb9-49"><a href="#cb9-49" aria-hidden="true" tabindex="-1"></a>    t0 <span class="op">=</span> time.time()</span>
+<span id="cb9-50"><a href="#cb9-50" aria-hidden="true" tabindex="-1"></a>    bp, bs, hist <span class="op">=</span> simulated_annealing(rets, forecast)</span>
+<span id="cb9-51"><a href="#cb9-51" aria-hidden="true" tabindex="-1"></a>    secs <span class="op">=</span> time.time() <span class="op">-</span> t0</span>
+<span id="cb9-52"><a href="#cb9-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-53"><a href="#cb9-53" aria-hidden="true" tabindex="-1"></a>    report(label, bp, bs, secs, hist)</span>
+<span id="cb9-54"><a href="#cb9-54" aria-hidden="true" tabindex="-1"></a>    plot_progress(label, hist)</span>
+<span id="cb9-55"><a href="#cb9-55" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">dict</span>(label<span class="op">=</span>label, cfg<span class="op">=</span>cfg, params<span class="op">=</span>bp, score<span class="op">=</span>bs, secs<span class="op">=</span>secs, hist<span class="op">=</span>hist)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="data-and-arima-forecasts-provided-runs-once" class="level2">
+<h2 class="anchored" data-anchor-id="data-and-arima-forecasts-provided-runs-once">Data and ARIMA forecasts <em>(provided — runs once)</em></h2>
+<blockquote class="blockquote">
+<p>This is the slow step (it fits ARIMA hundreds of times). It runs <strong>once</strong>, and every configuration you test below reuses these forecasts.</p>
+</blockquote>
+<div id="cell-data-arima" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>prices <span class="op">=</span> fetch_data(ticker, start_date, end_date)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="co"># returns from Close, remove blanks and bad values</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>returns <span class="op">=</span> prices.pct_change(fill_method<span class="op">=</span><span class="va">None</span>)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>returns <span class="op">=</span> returns.replace([np.inf, <span class="op">-</span>np.inf], np.nan).dropna().astype(<span class="bu">float</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">len</span>(returns) <span class="op">&lt;</span> <span class="dv">300</span>:</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="st">"Not enough return data downloaded. Try a longer date range or a different ticker."</span>)</span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>rets <span class="op">=</span> returns.to_numpy(dtype<span class="op">=</span><span class="bu">float</span>)</span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="bu">len</span>(rets)</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="co"># forecast[t] is made at time t using returns[t-ARIMA_TRAIN_WINDOW:t]</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="co"># and is intended to predict the return at t+1 (applied for trading at t).</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>forecast <span class="op">=</span> np.full(n, np.nan)</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>start_pre <span class="op">=</span> time.time()</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t <span class="kw">in</span> <span class="bu">range</span>(ARIMA_TRAIN_WINDOW, n <span class="op">-</span> <span class="dv">1</span>):</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    window <span class="op">=</span> rets[t <span class="op">-</span> ARIMA_TRAIN_WINDOW : t]</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>        forecast[t] <span class="op">=</span> arima_next_return(window, order<span class="op">=</span>ARIMA_ORDER, horizon<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span>:</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>        forecast[t] <span class="op">=</span> <span class="fl">0.0</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="co"># Replace remaining NaNs with 0.0 (early indices)</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>forecast <span class="op">=</span> np.where(np.isfinite(forecast), forecast, <span class="fl">0.0</span>)</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>end_pre <span class="op">=</span> time.time()</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Trading days of returns: </span><span class="sc">{</span>n<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Precomputed ARIMA forecasts in </span><span class="sc">{</span>end_pre <span class="op">-</span> start_pre<span class="sc">:.3f}</span><span class="ss"> seconds "</span></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"(fits: </span><span class="sc">{</span><span class="bu">max</span>(<span class="dv">0</span>, (n<span class="op">-</span><span class="dv">1</span>) <span class="op">-</span> ARIMA_TRAIN_WINDOW)<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a><span class="co"># Visualize the signal SA will be thresholding</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">5</span>))</span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a>plt.plot(returns.index, rets, color<span class="op">=</span><span class="st">"gray"</span>, linewidth<span class="op">=</span><span class="fl">0.6</span>, alpha<span class="op">=</span><span class="fl">0.6</span>, label<span class="op">=</span><span class="st">"Actual daily return"</span>)</span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a>plt.plot(returns.index, forecast, color<span class="op">=</span><span class="st">"b"</span>, linewidth<span class="op">=</span><span class="fl">1.2</span>, label<span class="op">=</span><span class="st">"ARIMA 1-step-ahead forecast"</span>)</span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a>plt.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"black"</span>, linewidth<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="ss">f"</span><span class="sc">{</span>ticker<span class="sc">}</span><span class="ss">: Daily Returns vs. ARIMA</span><span class="sc">{</span>ARIMA_ORDER<span class="sc">}</span><span class="ss"> Forecasts"</span>)</span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"Date"</span>)</span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">"Daily return"</span>)</span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>plt.grid(<span class="va">True</span>)</span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>plt.legend()</span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Trading days of returns: 501
+Precomputed ARIMA forecasts in 36.651 seconds (fits: 440)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="HW_SA_files/figure-html/data-arima-output-2.png" id="data-arima" width="833" height="450" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<hr>
+</section>
+<section id="q1-baseline-model-20-pts" class="level1">
+<h1>Q1 — Baseline model <em>(20 pts)</em></h1>
+<p>Run the model as-is with the baseline SA hyperparameters. Do <strong>not</strong> change anything in this chunk.</p>
+<div id="cell-q1-baseline" class="cell" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Baseline SA globals (instructor sets — do not change) ---</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>max_evals    <span class="op">=</span> <span class="dv">1500</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>initial_temp <span class="op">=</span> <span class="dv">10</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>cooling_rate <span class="op">=</span> <span class="fl">0.99</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>min_temp     <span class="op">=</span> <span class="fl">0.0001</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Baseline neighbor behavior (instructor sets — do not change) ---</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>p_big_jump    <span class="op">=</span> <span class="fl">0.2</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>lookback_step <span class="op">=</span> <span class="dv">3</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>cooldown_step <span class="op">=</span> <span class="dv">1</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>entry_sigma   <span class="op">=</span> <span class="fl">0.001</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>exit_sigma    <span class="op">=</span> <span class="fl">0.001</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>baseline <span class="op">=</span> run_config(<span class="st">"Baseline"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>=== Baseline ===
+  init_temp=10, cooling_rate=0.99, max_evals=1500, min_temp=0.0001
+  p_big_jump=0.2, lookback_step=3, cooldown_step=1, entry_sigma=0.001, exit_sigma=0.001
+  Best params [lookback, entry_th, exit_th, cooldown]: [5, 0.01000, 0.01000, 8]
+  Best objective (Sharpe - penalties): 1.020895
+  Execution time (SA): 4.241 seconds
+  Iterations used: 1146 of max_evals=1500 (stopped: min_temp reached)
+  Moves: 146 better accepted, 187 worse accepted, 813 rejected</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="HW_SA_files/figure-html/q1-baseline-output-2.png" id="q1-baseline" width="952" height="663" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Baseline results <em>(10 pts)</em> —</strong> best params [lookback, entry_th, exit_th, cooldown]: <strong>[5, 0.01000, 0.01000, 8]</strong> • best objective (Sharpe − penalties): <strong>1.020895</strong> • runtime: <strong>3.330 seconds</strong></p>
+<p><strong>Brief comment on the baseline search <em>(10 pts)</em></strong> (e.g., what stopped the run, how many worse moves were accepted, when did the best objective stop improving, is there room to improve?): <em>The run stopped when the tempreture hit the min_temp which was after 1146 out of 1500 iterations, it accepted 187 worse moves mostly early while the temperature was still high. the best objecive which was 1.02 stopped improving around itertion 460, after that the search was essentially frozen, so about 60% of the run was wasted which leaves clear room for improvement.</em></p>
+</blockquote>
+</section>
+<section id="q2-improve-the-model-70-pts-students-edit" class="level1">
+<h1>Q2 — Improve the model <em>(70 pts, students edit)</em></h1>
+<p>Improve the search by modifying <strong>at least 4</strong> of the following SA hyperparameters (more is welcome), and justify <strong>each</strong> change. Your target is a <strong>higher best objective</strong> than the baseline.</p>
+<ul>
+<li><strong>A. <code>initial_temp</code></strong> — starting temperature. Higher = accepts more worse moves early (more exploration).</li>
+<li><strong>B. <code>cooling_rate</code></strong> — the temperature is multiplied by this every iteration. Closer to 1 = slower cooling (exploratory for longer).</li>
+<li><strong>C. <code>min_temp</code></strong> — the run stops when the temperature drops to this value.</li>
+<li><strong>D. <code>max_evals</code></strong> — the run also stops after this many iterations.</li>
+<li><strong>E. <code>p_big_jump</code></strong> — probability that a neighbor is a brand-new random solution instead of a small tweak.</li>
+<li><strong>F. <code>lookback_step</code></strong> — largest change to the smoothing window in one small tweak.</li>
+<li><strong>G. <code>cooldown_step</code></strong> — largest change to the cooldown days in one small tweak.</li>
+<li><strong>H. <code>entry_sigma</code></strong> — size of the random change to the entry threshold in one small tweak.</li>
+<li><strong>I. <code>exit_sigma</code></strong> — size of the random change to the exit threshold in one small tweak.</li>
+</ul>
+<p>Change the values below, run, and record your results.</p>
+<blockquote class="blockquote">
+<p><strong>Watch the stopping rule:</strong> SA stops when the temperature reaches <code>min_temp</code> <strong>or</strong> when it has used <code>max_evals</code> iterations, whichever comes first. The number of iterations before <code>min_temp</code> stops the run is about <code>ln(min_temp / initial_temp) / ln(cooling_rate)</code>. For the baseline that is ln(0.0001 / 10) / ln(0.99) ≈ 1,146, which is less than <code>max_evals = 1500</code> — so changing <code>max_evals</code> alone does nothing for the baseline. The printout tells you which rule stopped each run.</p>
+<p><strong>Tip:</strong> When you change several things at once, it is hard to tell which change caused the result. Try each change on its own first (re-run this chunk after each one and note the best objective), then combine the ones that help. Every run starts from the same random seed, but SA is still random: a small difference can come from luck, so check the progress plots too.</p>
+</blockquote>
+<div id="q2-improve" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- Change AT LEAST 4 of these from the baseline; justify each ----</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="co"># --- SA globals ---</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>max_evals    <span class="op">=</span> <span class="dv">3000</span>     <span class="co"># D  (baseline: 1500)</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>initial_temp <span class="op">=</span> <span class="dv">1</span>     <span class="co"># A  (baseline: 10)</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>cooling_rate <span class="op">=</span> <span class="fl">0.997</span>  <span class="co"># B  (baseline: 0.99)</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>min_temp     <span class="op">=</span> <span class="fl">0.1</span>    <span class="co"># C  (baseline: 0.0001)</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Neighbor behavior ---</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>p_big_jump    <span class="op">=</span> <span class="fl">0.2</span>      <span class="co"># E  (baseline: 0.2)</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>lookback_step <span class="op">=</span> <span class="dv">3</span>        <span class="co"># F  (baseline: 3)</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>cooldown_step <span class="op">=</span> <span class="dv">1</span>        <span class="co"># G  (baseline: 1)</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>entry_sigma   <span class="op">=</span> <span class="fl">0.001</span>    <span class="co"># H  (baseline: 0.001)</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>exit_sigma    <span class="op">=</span> <span class="fl">0.001</span>    <span class="co"># I  (baseline: 0.001)</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a><span class="co"># ------------------------------------------------------------------</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>improved <span class="op">=</span> run_config(<span class="st">"Improved"</span>)</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>plt.plot(baseline[<span class="st">"hist"</span>][<span class="st">"best"</span>], linestyle<span class="op">=</span><span class="st">"--"</span>, color<span class="op">=</span><span class="st">"gray"</span>, label<span class="op">=</span><span class="st">"Baseline"</span>)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>plt.plot(improved[<span class="st">"hist"</span>][<span class="st">"best"</span>], linestyle<span class="op">=</span><span class="st">"-"</span>, color<span class="op">=</span><span class="st">"b"</span>, label<span class="op">=</span><span class="st">"Improved model"</span>)</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Simulated Annealing Progress — Baseline vs. Improved Model (best objective so far)"</span>)</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"Iteration"</span>)</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">"Objective (Sharpe − penalties)"</span>)</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>plt.grid(<span class="va">True</span>)</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>plt.legend()</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>=== Improved ===
+  init_temp=1, cooling_rate=0.997, max_evals=3000, min_temp=0.1
+  p_big_jump=0.2, lookback_step=3, cooldown_step=1, entry_sigma=0.001, exit_sigma=0.001
+  Best params [lookback, entry_th, exit_th, cooldown]: [5, 0.00082, 0.00030, 10]
+  Best objective (Sharpe - penalties): 1.145180
+  Execution time (SA): 2.228 seconds
+  Iterations used: 767 of max_evals=3000 (stopped: min_temp reached)
+  Moves: 176 better accepted, 178 worse accepted, 413 rejected</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="HW_SA_files/figure-html/q2-improve-output-2.png" id="q2-improve-1" width="951" height="663" class="figure-img"></p>
+</figure>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="HW_SA_files/figure-html/q2-improve-output-3.png" id="q2-improve-2" width="828" height="525" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<section id="side-by-side-comparison-provided-do-not-change" class="level3">
+<h3 class="anchored" data-anchor-id="side-by-side-comparison-provided-do-not-change">Side-by-side comparison <em>(provided — do not change)</em></h3>
+<p>The first table compares the settings and search behavior. The second breaks each best objective into its parts, so you can see <em>why</em> it scored the way it did. The chart shows the trading strategy each run found.</p>
+<div id="cell-q2-compare" class="cell" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>runs <span class="op">=</span> [baseline, improved]</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [r[<span class="st">"label"</span>] <span class="cf">for</span> r <span class="kw">in</span> runs]</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Table 1: settings and search behavior ---</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> pd.DataFrame([{</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>r[<span class="st">"cfg"</span>],</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"iters_used"</span>: r[<span class="st">"hist"</span>][<span class="st">"evals"</span>],</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"stopped_by"</span>: r[<span class="st">"hist"</span>][<span class="st">"stop"</span>],</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"better_acc"</span>: r[<span class="st">"hist"</span>][<span class="st">"n_better"</span>],</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"worse_acc"</span>: r[<span class="st">"hist"</span>][<span class="st">"n_worse_accepted"</span>],</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"rejected"</span>: r[<span class="st">"hist"</span>][<span class="st">"n_rejected"</span>],</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="st">"time_s"</span>: <span class="bu">round</span>(r[<span class="st">"secs"</span>], <span class="dv">2</span>),</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>} <span class="cf">for</span> r <span class="kw">in</span> runs], index<span class="op">=</span>labels).T</span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Settings and search behavior"</span>)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(settings.to_string())</span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Table 2: best parameters and what the objective is made of ---</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r <span class="kw">in</span> runs:</span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a>    lookback, entry_th, exit_th, cooldown <span class="op">=</span> r[<span class="st">"params"</span>]</span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>    strat_rets, trades <span class="op">=</span> simulate_strategy(r[<span class="st">"params"</span>], rets, forecast)</span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a>    ann_ret, ann_risk, sharpe <span class="op">=</span> strategy_performance(strat_rets)</span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>    rows.append({</span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>        <span class="st">"lookback"</span>: lookback, <span class="st">"entry_th"</span>: <span class="bu">round</span>(entry_th, <span class="dv">5</span>),</span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a>        <span class="st">"exit_th"</span>: <span class="bu">round</span>(exit_th, <span class="dv">5</span>), <span class="st">"cooldown"</span>: cooldown,</span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a>        <span class="st">"trades"</span>: trades, <span class="st">"ann_return"</span>: <span class="bu">round</span>(ann_ret, <span class="dv">4</span>),</span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Sharpe"</span>: <span class="bu">round</span>(sharpe, <span class="dv">4</span>), <span class="st">"MaxDD"</span>: <span class="bu">round</span>(max_drawdown(strat_rets), <span class="dv">4</span>),</span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>        <span class="st">"best_obj"</span>: <span class="bu">round</span>(r[<span class="st">"score"</span>], <span class="dv">4</span>),</span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>    })</span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>breakdown <span class="op">=</span> pd.DataFrame(rows, index<span class="op">=</span>labels)</span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"</span><span class="ch">\n</span><span class="st">Best parameters and objective breakdown "</span></span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a>      <span class="st">"(best_obj = Sharpe - 0.5*MaxDD - 0.02*trade penalty)"</span>)</span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(breakdown.to_string())</span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="ch">\n</span><span class="ss">Best objective — baseline: </span><span class="sc">{</span>baseline[<span class="st">'score'</span>]<span class="sc">:.4f}</span><span class="ss">   improved: </span><span class="sc">{</span>improved[<span class="st">'score'</span>]<span class="sc">:.4f}</span><span class="ss">"</span>)</span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Growth of $1: each run's best strategy vs. buy-and-hold ---</span></span>
+<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a>bh_dates <span class="op">=</span> returns.index[ARIMA_TRAIN_WINDOW <span class="op">+</span> <span class="dv">1</span>:]</span>
+<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a>plt.plot(bh_dates, np.cumprod(<span class="dv">1</span> <span class="op">+</span> rets[ARIMA_TRAIN_WINDOW <span class="op">+</span> <span class="dv">1</span>:]),</span>
+<span id="cb16-40"><a href="#cb16-40" aria-hidden="true" tabindex="-1"></a>         color<span class="op">=</span><span class="st">"black"</span>, linestyle<span class="op">=</span><span class="st">":"</span>, label<span class="op">=</span><span class="ss">f"Buy and hold </span><span class="sc">{</span>ticker<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb16-41"><a href="#cb16-41" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> r, style, color <span class="kw">in</span> [(baseline, <span class="st">"--"</span>, <span class="st">"gray"</span>), (improved, <span class="st">"-"</span>, <span class="st">"b"</span>)]:</span>
+<span id="cb16-42"><a href="#cb16-42" aria-hidden="true" tabindex="-1"></a>    strat_rets, _ <span class="op">=</span> simulate_strategy(r[<span class="st">"params"</span>], rets, forecast)</span>
+<span id="cb16-43"><a href="#cb16-43" aria-hidden="true" tabindex="-1"></a>    start_t <span class="op">=</span> <span class="bu">max</span>(ARIMA_TRAIN_WINDOW, r[<span class="st">"params"</span>][<span class="dv">0</span>])</span>
+<span id="cb16-44"><a href="#cb16-44" aria-hidden="true" tabindex="-1"></a>    dates <span class="op">=</span> returns.index[start_t <span class="op">+</span> <span class="dv">1</span> : start_t <span class="op">+</span> <span class="dv">1</span> <span class="op">+</span> <span class="bu">len</span>(strat_rets)]</span>
+<span id="cb16-45"><a href="#cb16-45" aria-hidden="true" tabindex="-1"></a>    plt.plot(dates, np.cumprod(<span class="dv">1</span> <span class="op">+</span> strat_rets), linestyle<span class="op">=</span>style, color<span class="op">=</span>color,</span>
+<span id="cb16-46"><a href="#cb16-46" aria-hidden="true" tabindex="-1"></a>             linewidth<span class="op">=</span><span class="fl">1.5</span>, label<span class="op">=</span>r[<span class="st">"label"</span>])</span>
+<span id="cb16-47"><a href="#cb16-47" aria-hidden="true" tabindex="-1"></a>plt.title(<span class="st">"Growth of $1 — Baseline vs. Improved Strategy vs. Buy and Hold (in-sample)"</span>)</span>
+<span id="cb16-48"><a href="#cb16-48" aria-hidden="true" tabindex="-1"></a>plt.xlabel(<span class="st">"Date"</span>)</span>
+<span id="cb16-49"><a href="#cb16-49" aria-hidden="true" tabindex="-1"></a>plt.ylabel(<span class="st">"Value of $1"</span>)</span>
+<span id="cb16-50"><a href="#cb16-50" aria-hidden="true" tabindex="-1"></a>plt.grid(<span class="va">True</span>)</span>
+<span id="cb16-51"><a href="#cb16-51" aria-hidden="true" tabindex="-1"></a>plt.legend()</span>
+<span id="cb16-52"><a href="#cb16-52" aria-hidden="true" tabindex="-1"></a>plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Settings and search behavior
+                       Baseline          Improved
+initial_temp                 10                 1
+cooling_rate               0.99             0.997
+max_evals                  1500              3000
+min_temp                 0.0001               0.1
+p_big_jump                  0.2               0.2
+lookback_step                 3                 3
+cooldown_step                 1                 1
+entry_sigma               0.001             0.001
+exit_sigma                0.001             0.001
+iters_used                 1146               767
+stopped_by     min_temp reached  min_temp reached
+better_acc                  146               176
+worse_acc                   187               178
+rejected                    813               413
+time_s                     4.24              2.23
+
+Best parameters and objective breakdown (best_obj = Sharpe - 0.5*MaxDD - 0.02*trade penalty)
+          lookback  entry_th  exit_th  cooldown  trades  ann_return  Sharpe   MaxDD  best_obj
+Baseline         5   0.01000   0.0100         8      11      0.2548  1.0822  0.1225    1.0209
+Improved         5   0.00082   0.0003        10       7      0.8524  1.3600  0.4297    1.1452
+
+Best objective — baseline: 1.0209   improved: 1.1452</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="HW_SA_files/figure-html/q2-compare-output-2.png" id="q2-compare" width="813" height="525" class="figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>Note:</strong> The growth-of-$1 chart uses the same data SA tuned on (<em>in-sample</em>). It shows what each objective score looks like as a trading result; it is not a prediction of future performance. A higher objective does not always mean more money, because the objective also penalizes drawdown and trade frequency.</p>
+</blockquote>
+<blockquote class="blockquote">
+<p><strong>My changes and justifications <em>(40 pts: 10 per change, at least 4 changes)</em></strong> (one line per change you made; delete the rows you did not use):</p>
+<ul>
+<li><strong>A. <code>initial_temp</code>:</strong> new value <em>1</em> — why: <em>the start of 10 was too hot so the baseline accepted almost every worse move early and wanderded randomly, where as when i chnage it to one it still explores but starts improving sooner</em> — best objective with this change alone: <em>0.756242 which is lower then the baseline</em></li>
+<li><strong>B. <code>cooling_rate</code>:</strong> new value <em>0.997</em> — why: <em>the baseline cooled so fast that it froze around iteration 460 so slower cooler keeps the search active and improving for longer instead of just getting stuck</em> — best objective with this change alone: <em>1.054634 which is better then the baseline</em></li>
+<li><strong>C. <code>min_temp</code>:</strong> new value <em>0.1</em> — why: <em>in the baseline nothing inproved once the tempreture dropped below about 0.1 so stopping there then skips the wasted frozen iteration and saves time</em> — best objective with this change alone: <em>1.020895 same score as the baseline but in 1.14 seconds</em></li>
+<li><strong>D. <code>max_evals</code>:</strong> new value <em>3000</em> — why: <em>this gives the slower cooling schedule room so the iteration cap never cuts the search short , just bu itself it dosnt change the baseline becasue the basline already stops at 1146 iteration</em> — best objective with this change alone: <em>1.020895</em></li>
+</ul>
+</blockquote>
+<blockquote class="blockquote">
+<p><strong>Final combined model <em>(10 pts)</em> —</strong> best params [lookback, entry_th, exit_th, cooldown]: <em>5, 0.00082, 0.00030, 10</em> • best objective (Sharpe − penalties): <em>1.145180</em> • runtime: <em>2.379</em></p>
+<p><strong>What happened vs.&nbsp;baseline <em>(20 pts)</em></strong> (did the best objective, best parameters, or runtime change? Which change mattered most, and why do you think so? Use the progress plots and the move counts as evidence, and refer to <strong>exploration vs.&nbsp;exploitation</strong>, <strong>step size / big jumps</strong>, or <strong>acceptance of worse moves</strong>): <em>the best objective went up from 1.021 to 1.145, and the run was shorter 767 iterations instead of 1146 so the runtime also dropped a bit, The best parameters changed alot. the baseline ended up on the edges of the allowed ranges , the entry and exit threshols were both at 0.01 while the improved model found much less threshols with the entry at 0.00082 and the exit at 0.00030 and the longest cooldown of 10. It scored higher because the sharpe ratio went up from 1.08 to 1.36, max drawdown also rose from 12% to 43% but the sharpe gain was bigger then the extra drawdown penalty. Also both runs stayed inside the 5 to 200 trade range 7 and 11 trades so neigher paid a trade penalty. The chnaged that mattered the most was cooling rate, it was the only single change the beat the baseline because slower cooling kept the search exploring for longer instead of freezing around iteration 460 Lowering initial temp alone actually hurt (0.756), because with fast cooling it froze too early, but combined with slower cooling it cut down the random acceptance of worse moves at the start, and together they reached 1.145.</em></p>
+</blockquote>
+</section>
+</section>
+<section id="q3-connect-to-ufm-itedo-10-pts" class="level1">
+<h1>Q3 — Connect to UFM / ITEDO <em>(10 pts)</em></h1>
+<p>For the hyperparameters you changed, which UFM step did each one affect — <strong>Transition</strong> (how neighbors are generated), <strong>Determination</strong> (whether a worse neighbor is accepted), or the <strong>termination criterion</strong> (when the loop stops)? Explain in 2–4 sentences how that change in the step influenced your final best objective.</p>
+<blockquote class="blockquote">
+<p><em>Initial temp and cooling rate affected the Determination step, because temperature controls how often worse moves are accepted so, Starting cooler and cooling slower helped the search explore carefully for longer and the helped raised the best score to 1.145. Min temp and max evals affected the termination criterion: min temp stopped the run once it stopped improving, and max evals made sure it didn’t stop too early.</em></p>
+</blockquote>
+<section id="submitting-your-file" class="level2">
+<h2 class="anchored" data-anchor-id="submitting-your-file">Submitting your file</h2>
+<p>All of your edits live in this <code>.qmd</code>, so this file <strong>is</strong> your submission. Render it to confirm everything runs, then upload the <code>.qmd</code> to <strong>Gradescope</strong>. If you worked with a partner, submit once and add your partner to the submission in Gradescope.</p>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
